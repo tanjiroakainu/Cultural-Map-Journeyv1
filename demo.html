@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cultural Map Journey - Demo</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            text-align: center;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .header h1 {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            margin: 0;
+            font-weight: bold;
+            background: linear-gradient(45deg, #fff, #f0f0f0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            word-wrap: break-word;
+        }
+
+        .header p {
+            font-size: clamp(0.8rem, 2.5vw, 1.2rem);
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+            font-weight: 300;
+            word-wrap: break-word;
+        }
+        
+        /* Responsive styles */
+        @media (max-width: 768px) {
+            .header {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+                transform: none;
+            }
+            
+            .control-panel {
+                position: fixed;
+                top: 80px;
+                right: 10px;
+                left: 10px;
+                max-width: none;
+                max-height: 50vh;
+                overflow-y: auto;
+            }
+            
+            .stats-display {
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .header {
+                top: 5px;
+                left: 5px;
+                right: 5px;
+            }
+            
+            .control-panel {
+                top: 70px;
+                right: 5px;
+                left: 5px;
+                max-height: 45vh;
+            }
+            
+            .stats-display {
+                bottom: 5px;
+                left: 5px;
+                right: 5px;
+            }
+            
+            .country-section {
+                padding: 10px;
+                margin-bottom: 12px;
+            }
+            
+            .country-section h3 {
+                font-size: 13px;
+            }
+            
+            .country-section h4 {
+                font-size: 11px;
+            }
+            
+            .province-list li {
+                font-size: 11px;
+                padding: 3px 0;
+            }
+        }
+
+        #map {
+            height: calc(100vh - 80px);
+            width: 100%;
+            margin-top: 80px;
+        }
+
+        .control-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            max-width: 300px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+
+        .control-panel h2 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 20px;
+            text-align: center;
+        }
+
+        .country-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .country-section:hover {
+            transform: scale(1.02);
+        }
+
+        .japan { background: linear-gradient(135deg, #ff6b6b, #ee5a24); }
+        .korea { background: linear-gradient(135deg, #4834d4, #686de0); }
+        .myanmar { background: linear-gradient(135deg, #00b894, #00cec9); }
+        .china { background: linear-gradient(135deg, #e17055, #d63031); }
+        .thailand { background: linear-gradient(135deg, #fdcb6e, #e84393); }
+        .vietnam { background: linear-gradient(135deg, #6c5ce7, #a29bfe); }
+
+        .country-section h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .province-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 10px;
+        }
+
+        .province-list li {
+            padding: 5px 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-radius: 5px;
+            padding-left: 10px;
+        }
+
+        .province-list li:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        .legend h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        .folklore { background: #e74c3c; }
+        .myth { background: #9b59b6; }
+        .historical { background: #f39c12; }
+        .cultural { background: #27ae60; }
+
+        .custom-popup {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 300px;
+        }
+
+        .popup-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .popup-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+
+        .popup-description {
+            font-size: 14px;
+            color: #555;
+            line-height: 1.4;
+            margin-bottom: 10px;
+        }
+
+        .popup-folklore {
+            font-size: 12px;
+            color: #7f8c8d;
+            font-style: italic;
+            background: #f8f9fa;
+            padding: 8px;
+            border-radius: 4px;
+            border-left: 3px solid #3498db;
+        }
+
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            font-size: 14px;
+            color: #2c3e50;
+        }
+
+        .stats div {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Cultural Map Journey</h1>
+        <div style="font-size: 0.9rem; margin: 5px 0 0 0; opacity: 0.8; background: linear-gradient(45deg, #ffd700, #ffed4e); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+          ✨ Developed by Raminder Jangao ✨
+        </div>
+        <p>Explore Asia • Japan • Korea • Myanmar • China • Thailand • Vietnam</p>
+        <p style="font-size: 1rem; margin: 5px 0 0 0; opacity: 0.8;">Folklore • Myths • Culture • Ancient Legends</p>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="control-panel">
+        <h2>Cultural Locations</h2>
+        
+        <div class="country-section japan" onclick="filterCountry('Japan')">
+            <h3>🇯🇵 Japan</h3>
+            <ul class="province-list">
+                <li>Mount Fuji - Sacred Mountain</li>
+                <li>Itsukushima Shrine - Floating Gate</li>
+                <li>Aokigahara Forest - Sea of Trees</li>
+                <li>Kiyomizu-dera Temple - Kyoto</li>
+                <li>Takachiho Gorge - Sacred Gorge</li>
+            </ul>
+        </div>
+
+        <div class="country-section korea" onclick="filterCountry('Korea')">
+            <h3>🇰🇷 Korea</h3>
+            <ul class="province-list">
+                <li>Gyeongju - Ancient Capital</li>
+                <li>Jeju Island - Volcanic Island</li>
+                <li>Haeinsa Temple - Buddhist Scriptures</li>
+                <li>Ganghwa Island - Ancient Dolmens</li>
+                <li>Seoraksan Park - Mountain Spirits</li>
+            </ul>
+        </div>
+
+        <div class="country-section myanmar" onclick="filterCountry('Myanmar')">
+            <h3>🇲🇲 Myanmar</h3>
+            <ul class="province-list">
+                <li>Bagan - Thousand Pagodas</li>
+                <li>Inle Lake - Floating Villages</li>
+                <li>Golden Rock - Sacred Boulder</li>
+                <li>Mandalay Palace - Royal Residence</li>
+                <li>Hpa-An Caves - Sacred Caves</li>
+            </ul>
+        </div>
+
+        <div class="country-section china" onclick="filterCountry('China')">
+            <h3>🇨🇳 China</h3>
+            <ul class="province-list">
+                <li>Mount Tai - Sacred Mountain</li>
+                <li>Terracotta Army - Clay Warriors</li>
+                <li>Yellow Mountain - Cloud Seas</li>
+                <li>Forbidden City - Imperial Palace</li>
+                <li>Zhangjiajie - Avatar Mountains</li>
+            </ul>
+        </div>
+
+        <div class="country-section thailand" onclick="filterCountry('Thailand')">
+            <h3>🇹🇭 Thailand</h3>
+            <ul class="province-list">
+                <li>Wat Phra Kaew - Emerald Buddha</li>
+                <li>Ayutthaya - Ancient Capital</li>
+                <li>Phi Phi Islands - Tropical Paradise</li>
+                <li>Sukhothai - First Thai Kingdom</li>
+                <li>Erawan Falls - Seven Tiers</li>
+            </ul>
+        </div>
+
+        <div class="country-section vietnam" onclick="filterCountry('Vietnam')">
+            <h3>🇻🇳 Vietnam</h3>
+            <ul class="province-list">
+                <li>Ha Long Bay - Descending Dragons</li>
+                <li>Hue Imperial City - Ancient Capital</li>
+                <li>Hoi An - Trading Port</li>
+                <li>Phong Nha Caves - Underground Rivers</li>
+                <li>Sapa Terraces - Rice Fields</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="legend">
+        <h3>Map Legend</h3>
+        <div class="legend-item">
+            <div class="legend-color folklore"></div>
+            <div>Folklore</div>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color myth"></div>
+            <div>Mythology</div>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color historical"></div>
+            <div>Historical</div>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color cultural"></div>
+            <div>Cultural</div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div>📍 30+ Cultural Locations</div>
+        <div>🏯 6 Countries</div>
+        <div>🎮 Interactive Features</div>
+        <div>🎵 Sound Effects</div>
+        <div>✨ Particle System</div>
+        <div>🌟 Rich Folklore</div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Cultural locations data - Enhanced with more countries and Japanese myths
+        const culturalLocations = [
+            // Japan
+            {
+                name: 'Mount Fuji',
+                country: 'Japan',
+                province: 'Shizuoka',
+                coordinates: [35.3606, 138.7274],
+                type: 'myth',
+                description: 'Sacred mountain and symbol of Japan',
+                folklore: 'According to Japanese mythology, Mount Fuji was created in a single night by a goddess who descended from heaven. The mountain is home to Konohanasakuya-hime, the goddess of Mount Fuji and all volcanoes.',
+                image: 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?w=400',
+                significance: 'Spiritual center and UNESCO World Heritage Site',
+                year: 1600
+            },
+            {
+                name: 'Itsukushima Shrine',
+                country: 'Japan',
+                province: 'Hiroshima',
+                coordinates: [34.2958, 132.3194],
+                type: 'folklore',
+                description: 'Floating torii gate shrine',
+                folklore: 'The shrine is dedicated to the three daughters of Susano-o no Mikoto, the Shinto god of seas and storms. The floating torii gate appears to float on water during high tide.',
+                image: 'https://images.unsplash.com/photo-1542640244-a8b2b2b2b2b2?w=400',
+                significance: 'UNESCO World Heritage Site and spiritual landmark',
+                year: 593
+            },
+            {
+                name: 'Aokigahara Forest',
+                country: 'Japan',
+                province: 'Yamanashi',
+                coordinates: [35.4722, 138.6081],
+                type: 'folklore',
+                description: 'Mysterious forest at the base of Mount Fuji',
+                folklore: 'Known as the "Sea of Trees," this forest is steeped in Japanese folklore. It is said to be inhabited by yūrei (ghosts) and is considered one of the most haunted places in Japan.',
+                image: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400',
+                significance: 'Natural wonder with deep cultural significance'
+            },
+            {
+                name: 'Kiyomizu-dera Temple',
+                country: 'Japan',
+                province: 'Kyoto',
+                coordinates: [34.9949, 135.7850],
+                type: 'historical',
+                description: 'Ancient wooden temple in Kyoto',
+                folklore: 'The temple is famous for its "love stones." Legend says that if you can walk from one stone to another with your eyes closed, you will find true love.',
+                image: 'https://images.unsplash.com/photo-1542640244-a8b2b2b2b2b2?w=400',
+                significance: 'UNESCO World Heritage Site and cultural treasure',
+                year: 778
+            },
+            {
+                name: 'Takachiho Gorge',
+                country: 'Japan',
+                province: 'Miyazaki',
+                coordinates: [32.7078, 131.3014],
+                type: 'myth',
+                description: 'Sacred gorge in Kyushu',
+                folklore: 'According to Japanese mythology, this is where Amaterasu, the sun goddess, hid in a cave, plunging the world into darkness.',
+                image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
+                significance: 'Sacred site in Japanese mythology'
+            },
+
+            // Korea
+            {
+                name: 'Gyeongju',
+                country: 'Korea',
+                province: 'Gyeongsangbuk-do',
+                coordinates: [35.8562, 129.2247],
+                type: 'historical',
+                description: 'Ancient capital of Silla Kingdom',
+                folklore: 'Gyeongju is known as the "Museum Without Walls" and is home to countless legends. The city is said to be protected by the spirit of King Munmu.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and cultural capital',
+                year: 57
+            },
+            {
+                name: 'Jeju Island',
+                country: 'Korea',
+                province: 'Jeju',
+                coordinates: [33.4996, 126.5312],
+                type: 'folklore',
+                description: 'Volcanic island with unique culture',
+                folklore: 'Jeju is home to the legend of Seolmundae Halmang, a giant goddess who created the island. The island\'s famous haenyeo are said to be descendants of the goddess.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and natural wonder'
+            },
+            {
+                name: 'Haeinsa Temple',
+                country: 'Korea',
+                province: 'Gyeongsangnam-do',
+                coordinates: [35.8014, 128.0981],
+                type: 'historical',
+                description: 'Temple housing the Tripitaka Koreana',
+                folklore: 'The temple is said to have been founded by two monks who were guided by a white rabbit. The Tripitaka Koreana is believed to have been created to ward off Mongol invasions.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and Buddhist treasure',
+                year: 802
+            },
+            {
+                name: 'Ganghwa Island',
+                country: 'Korea',
+                province: 'Incheon',
+                coordinates: [37.7472, 126.4853],
+                type: 'folklore',
+                description: 'Island with ancient dolmens and legends',
+                folklore: 'The island is famous for its dolmens, ancient stone tombs. According to legend, these were created by giants who once lived on the island.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and archaeological treasure'
+            },
+            {
+                name: 'Seoraksan National Park',
+                country: 'Korea',
+                province: 'Gangwon-do',
+                coordinates: [38.1466, 128.4222],
+                type: 'folklore',
+                description: 'Mountain range with spiritual significance',
+                folklore: 'The mountains are said to be home to mountain spirits and are considered sacred. According to legend, the peaks were created by dragons who fought for control of the land.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'National park and spiritual sanctuary'
+            },
+
+            // Myanmar
+            {
+                name: 'Bagan',
+                country: 'Myanmar',
+                province: 'Mandalay',
+                coordinates: [21.1722, 94.8586],
+                type: 'historical',
+                description: 'Ancient city with thousands of pagodas',
+                folklore: 'Bagan is said to have been built by King Anawrahta in the 11th century. According to legend, he built 4,446 pagodas in a single day with the help of supernatural beings.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and Buddhist center',
+                year: 1044
+            },
+            {
+                name: 'Inle Lake',
+                country: 'Myanmar',
+                province: 'Shan State',
+                coordinates: [20.5581, 96.9172],
+                type: 'folklore',
+                description: 'Highland lake with floating villages',
+                folklore: 'The lake is home to the Intha people who live in stilt houses. According to legend, the lake was created when a dragon\'s tears filled a valley.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'Cultural heritage and natural wonder'
+            },
+            {
+                name: 'Golden Rock (Kyaiktiyo)',
+                country: 'Myanmar',
+                province: 'Mon State',
+                coordinates: [17.4842, 97.0964],
+                type: 'myth',
+                description: 'Precariously balanced golden boulder',
+                folklore: 'According to legend, the rock is balanced on a single hair of the Buddha. It is said that the rock will fall when the Buddha\'s teachings are forgotten.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'Most sacred Buddhist site in Myanmar'
+            },
+            {
+                name: 'Mandalay Palace',
+                country: 'Myanmar',
+                province: 'Mandalay',
+                coordinates: [21.9960, 96.1080],
+                type: 'historical',
+                description: 'Last royal palace of Myanmar',
+                folklore: 'The palace was built by King Mindon in the 19th century. According to legend, the palace was constructed in accordance with ancient astrological principles.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'Cultural heritage and royal residence',
+                year: 1857
+            },
+            {
+                name: 'Hpa-An Caves',
+                country: 'Myanmar',
+                province: 'Kayin State',
+                coordinates: [16.8892, 97.6342],
+                type: 'folklore',
+                description: 'Sacred caves with Buddhist temples',
+                folklore: 'The caves are said to be home to nats (spirits) and are considered sacred. According to legend, the caves were created by a giant who dug them with his fingernails.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'Sacred caves and Buddhist art'
+            },
+
+            // Additional Japanese Myths
+            {
+                name: 'Yakushima Island',
+                country: 'Japan',
+                province: 'Kagoshima',
+                coordinates: [30.3333, 130.5000],
+                type: 'myth',
+                description: 'Ancient cedar forest island',
+                folklore: 'This mystical island is said to be the inspiration for Studio Ghibli\'s "Princess Mononoke." According to legend, the ancient cedars are inhabited by forest spirits called kodama.',
+                image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
+                significance: 'UNESCO World Heritage Site and spiritual forest',
+                year: 1993
+            },
+            {
+                name: 'Nachi Falls',
+                country: 'Japan',
+                province: 'Wakayama',
+                coordinates: [33.6700, 135.8900],
+                type: 'myth',
+                description: 'Sacred waterfall in Kumano',
+                folklore: 'This 133-meter waterfall is considered one of Japan\'s most sacred sites. According to legend, it is home to a dragon deity who guards the Kumano region.',
+                image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
+                significance: 'Sacred waterfall and pilgrimage site'
+            },
+            {
+                name: 'Osorezan',
+                country: 'Japan',
+                province: 'Aomori',
+                coordinates: [41.3333, 141.1667],
+                type: 'folklore',
+                description: 'Mountain of Dread - gateway to the underworld',
+                folklore: 'Osorezan, meaning "Mountain of Dread," is believed to be the gateway to the Japanese underworld. According to legend, the souls of the dead gather here before crossing to the other side.',
+                image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400',
+                significance: 'Sacred mountain and spiritual gateway'
+            },
+
+            // China
+            {
+                name: 'Mount Tai',
+                country: 'China',
+                province: 'Shandong',
+                coordinates: [36.2667, 117.1000],
+                type: 'myth',
+                description: 'Sacred mountain of the East',
+                folklore: 'Mount Tai is considered the most sacred of China\'s Five Great Mountains. According to legend, it is where the Jade Emperor, ruler of heaven, holds court.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and spiritual center',
+                year: 1987
+            },
+            {
+                name: 'Terracotta Army',
+                country: 'China',
+                province: 'Shaanxi',
+                coordinates: [34.3833, 109.2667],
+                type: 'myth',
+                description: 'Ancient army of clay warriors',
+                folklore: 'According to legend, Emperor Qin Shi Huang created this army to protect him in the afterlife. The terracotta warriors are said to be imbued with the spirits of real soldiers.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and archaeological wonder',
+                year: 1974
+            },
+            {
+                name: 'Yellow Mountain',
+                country: 'China',
+                province: 'Anhui',
+                coordinates: [30.1333, 118.1667],
+                type: 'folklore',
+                description: 'Mystical mountain with cloud seas',
+                folklore: 'Huangshan is famous for its "cloud seas" and twisted pine trees. According to legend, the mountain is home to immortals who live in the clouds.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and natural wonder',
+                year: 1990
+            },
+
+            // Thailand
+            {
+                name: 'Wat Phra Kaew',
+                country: 'Thailand',
+                province: 'Bangkok',
+                coordinates: [13.7500, 100.5000],
+                type: 'myth',
+                description: 'Temple of the Emerald Buddha',
+                folklore: 'The Emerald Buddha is Thailand\'s most sacred religious icon. According to legend, it was created by the gods themselves and possesses magical powers.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'Most sacred Buddhist temple in Thailand',
+                year: 1782
+            },
+            {
+                name: 'Ayutthaya',
+                country: 'Thailand',
+                province: 'Ayutthaya',
+                coordinates: [14.3500, 100.5500],
+                type: 'historical',
+                description: 'Ancient capital with temple ruins',
+                folklore: 'Ayutthaya was once the most powerful city in Southeast Asia. According to legend, the city was protected by guardian spirits and was considered the center of the universe.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and ancient capital',
+                year: 1350
+            },
+
+            // Vietnam
+            {
+                name: 'Ha Long Bay',
+                country: 'Vietnam',
+                province: 'Quang Ninh',
+                coordinates: [20.9167, 107.0833],
+                type: 'myth',
+                description: 'Bay of descending dragons',
+                folklore: 'Ha Long Bay is said to have been created when dragons descended from heaven to help the Vietnamese fight invaders. According to legend, the dragons spat out jewels and jade that became the islands.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and natural wonder',
+                year: 1994
+            },
+            {
+                name: 'Hue Imperial City',
+                country: 'Vietnam',
+                province: 'Thua Thien Hue',
+                coordinates: [16.4667, 107.5833],
+                type: 'historical',
+                description: 'Ancient imperial capital',
+                folklore: 'Hue was the capital of Vietnam for over 140 years. According to legend, the city was built according to feng shui principles and is protected by the Perfume River dragon.',
+                image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400',
+                significance: 'UNESCO World Heritage Site and imperial heritage',
+                year: 1802
+            }
+        ];
+
+        // Initialize map
+        const map = L.map('map').setView([25.0, 120.0], 4);
+
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Create custom icons
+        const createCustomIcon = (color, type) => {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="
+                    background: ${color};
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    border: 3px solid white;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 16px;
+                    color: white;
+                    font-weight: bold;
+                ">${type.charAt(0).toUpperCase()}</div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -15]
+            });
+        };
+
+        const typeIcons = {
+            folklore: createCustomIcon('#e74c3c', 'F'),
+            myth: createCustomIcon('#9b59b6', 'M'),
+            historical: createCustomIcon('#f39c12', 'H'),
+            cultural: createCustomIcon('#27ae60', 'C')
+        };
+
+        // Add markers for all locations
+        culturalLocations.forEach(location => {
+            const marker = L.marker(location.coordinates, {
+                icon: typeIcons[location.type]
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <div class="custom-popup fade-in">
+                    <img src="${location.image}" alt="${location.name}" class="popup-image" 
+                         onerror="this.src='https://via.placeholder.com/300x200?text=${location.name}'">
+                    <div class="popup-title">${location.name}</div>
+                    <div class="popup-description">${location.description}</div>
+                    <div class="popup-folklore">${location.folklore}</div>
+                    <div style="margin-top: 10px; font-size: 12px; color: #7f8c8d;">
+                        ${location.type.toUpperCase()} • ${location.country} • ${location.province}
+                    </div>
+                </div>
+            `);
+        });
+
+        // Filter function
+        function filterCountry(country) {
+            const countryCenters = {
+                'Japan': [36.2048, 138.2529],
+                'Korea': [35.9078, 127.7669],
+                'Myanmar': [21.9162, 95.9560],
+                'China': [35.8617, 104.1954],
+                'Thailand': [15.8700, 100.9925],
+                'Vietnam': [14.0583, 108.2772]
+            };
+            
+            if (countryCenters[country]) {
+                map.setView(countryCenters[country], 6);
+            }
+        }
+
+        // Add some animation
+        setTimeout(() => {
+            document.querySelectorAll('.country-section').forEach((section, index) => {
+                section.style.animation = `fadeIn 0.6s ease-out ${index * 0.2}s both`;
+            });
+        }, 100);
+
+        // Interactive click effects
+        document.addEventListener('click', function(e) {
+            // Create ripple effect
+            const ripple = document.createElement('div');
+            ripple.style.position = 'fixed';
+            ripple.style.borderRadius = '50%';
+            ripple.style.background = 'rgba(255, 255, 255, 0.6)';
+            ripple.style.transform = 'scale(0)';
+            ripple.style.animation = 'ripple 0.6s linear';
+            ripple.style.left = e.clientX - 10 + 'px';
+            ripple.style.top = e.clientY - 10 + 'px';
+            ripple.style.width = '20px';
+            ripple.style.height = '20px';
+            ripple.style.pointerEvents = 'none';
+            ripple.style.zIndex = '9999';
+            
+            document.body.appendChild(ripple);
+            
+            setTimeout(() => {
+                document.body.removeChild(ripple);
+            }, 600);
+        });
+
+        // Add hover sound effects (simulated)
+        document.querySelectorAll('.country-section').forEach(section => {
+            section.addEventListener('mouseenter', function() {
+                // Visual feedback
+                this.style.transform = 'scale(1.05)';
+                this.style.boxShadow = '0 8px 25px rgba(0,0,0,0.3)';
+            });
+            
+            section.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1)';
+                this.style.boxShadow = '0 4px 15px rgba(0,0,0,0.2)';
+            });
+        });
+
+        // Add CSS for ripple effect
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes ripple {
+                to {
+                    transform: scale(4);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
